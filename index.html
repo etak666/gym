@@ -93,6 +93,8 @@ input[type=text],input[type=date],input[type=time],select,textarea{width:100%;fo
 .cd{height:40px}.cd .n{font-size:17px;width:28px;height:28px;line-height:25px}
 .mf{padding:8px 10px}.mf label{font-size:13px;margin:7px 0 3px}.mf input{font-size:16px;padding:6px 10px}.mf .btn{min-height:38px;font-size:16px;padding:8px 10px;margin:10px 0 2px}
 .stat .big{font-size:21px}.stat .muted{font-size:13px}.tbl table{font-size:14px}.tbl th{font-size:13px}
+.card .nm{font-size:16px;font-weight:600}.card .muted{font-size:13px}.card.row{padding:7px 10px}
+h1.center{font-size:27px;margin:4px 0 4px}h1.center.h1s{font-size:22px;margin:6px 0 2px}
 </style></head><body>
 <div id="app"><div id="main"></div><nav id="nav"></nav></div>
 <div id="sheet"></div>
@@ -361,9 +363,10 @@ function exerciseSheet(id,cb){
  const e=id?S.exercises.find(x=>x.id===id):{name:'',weightType:'dumbbell_pair',multiplier:2,barWeight:20};
  V.exCb=cb;V.exId=id;
  sheet(`<h2>${id?'Упражнение':'Новое упражнение'}</h2><label>Название</label><input type="text" id="exn" value="${esc(e.name)}"><label>Тип веса</label><select id="ext" data-ch="ext">${Object.entries(WTYPES).map(([k,l])=>`<option value="${k}" ${e.weightType===k?'selected':''}>${l}</option>`).join('')}</select><label>Множитель (на сколько умножается вес в объеме)</label><select id="exm"><option value="1" ${e.multiplier===1?'selected':''}>1</option><option value="2" ${e.multiplier===2?'selected':''}>2</option></select><div id="exb-w" style="display:${e.weightType==='barbell'?'block':'none'}"><label>Вес грифа, кг (необязательно)</label><input type="text" inputmode="decimal" id="exb" value="${fmtNum(e.barWeight)}"></div><div class="row2">${id?`<button class="btn danger" data-act="ex-arch" data-id="${id}">В архив</button>`:''}<button class="btn ghost" data-act="close">Отмена</button><button class="btn" data-act="ex-save">Сохранить</button></div>`)}
+const nzs=x=>String(x).toLowerCase().replace(/ё/g,'е');
 function pickSheet(cb){
  V.pickCb=cb;const list=S.exercises.filter(e=>!e.archived).sort((x,y)=>x.name.localeCompare(y.name,'ru'));
- sheet(`<h2>Выберите упражнение</h2>${list.map(e=>`<div class="card row" data-act="pick" data-id="${e.id}"><div class="grow"><div class="nm">${esc(e.name)}</div><div class="muted">${WTYPES[e.weightType]}</div></div></div>`).join('')||'<div class="muted pad">Список пуст.</div>'}<div class="row2"><button class="btn ghost" data-act="close">Отмена</button><button class="btn" data-act="pick-new">+ Новое</button></div>`)}
+ sheet(`<h2>Выберите упражнение</h2><input type="text" id="pks" placeholder="Поиск упражнения" autocomplete="off" autocorrect="off" autocapitalize="none" enterkeyhint="search"><div id="pkl" style="margin-top:8px">${list.map(e=>`<div class="card row" data-act="pick" data-id="${e.id}" data-n="${esc(nzs(e.name))}"><div class="grow"><div class="nm">${esc(e.name)}</div><div class="muted">${WTYPES[e.weightType]}</div></div></div>`).join('')||'<div class="muted pad">Список пуст.</div>'}</div><div id="pke" class="muted pad" style="display:none">Ничего не найдено.</div><div class="row2"><button class="btn ghost" data-act="close">Отмена</button><button class="btn" data-act="pick-new">+ Новое</button></div>`)}
 function pvSheet(){
  const p=V.pv,d=p.date,wd=wdOf(d),t=S.templates.find(x=>x.id===p.tid);
  const titles={add:'Запланировать тренировку',move:'Перенести «'+(t?esc(t.name):'')+'»',remove:'Убрать «'+(t?esc(t.name):'')+'»'};
@@ -509,6 +512,7 @@ function doImport(e){const f=e.target.files[0];if(!f)return;const rd=new FileRea
   if(!confirm('Все текущие данные будут заменены данными из файла. Продолжить?'))return;
   S=migrate(d);save();closeSheet();V.page=null;V.m=null;render();alertBox('Данные импортированы')}catch(_){alertBox('Файл не похож на экспорт этого приложения')}};
  rd.readAsText(f)}
+document.addEventListener('input',e=>{if(e.target.id!=='pks')return;const q=nzs(e.target.value).trim().split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('#pkl [data-n]').forEach(c=>{const ok=q.every(w=>c.dataset.n.indexOf(w)>-1);c.style.display=ok?'':'none';if(ok)n++});const m=document.getElementById('pke');if(m)m.style.display=n||!document.querySelector('#pkl [data-n]')?'none':'block'});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const f=ACT[el.dataset.act];if(f)f(el,e)});
 document.addEventListener('input',e=>{const t=e.target,k=t.dataset.in;if(!k)return;const i=+t.dataset.i;
  if(k==='rw'||k==='rr'){const r=S.active.items[+t.dataset.it].rows[i];if(k==='rw')r.w=t.value;else r.r=t.value;saveSoon()}

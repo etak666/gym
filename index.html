@@ -99,6 +99,9 @@ input[type=text],input[type=date],input[type=time],select,textarea{width:100%;fo
 h1.center{font-size:24px;margin:4px 0 2px}h1.center.h1s{font-size:20px;margin:4px 0 2px}
 .timer{font-size:28px}.fld input{font-size:18px;padding:6px 3px}.fld{font-size:13px}.sn{font-size:14px;width:26px}
 .center.muted{font-size:13px}.sets{margin:8px 0 4px}.srow{margin-bottom:5px}
+.exlist{margin:6px 0 4px;border-top:1px solid var(--br);padding-top:5px}
+.exl{display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:1.35;padding:2px 0;font-weight:500}
+.exn{min-width:0;color:#e6e6e8}.exs{color:var(--mut);white-space:nowrap;font-variant-numeric:lining-nums}
 </style></head><body>
 <div id="app"><div id="main"></div><nav id="nav"></nav></div>
 <div id="sheet"></div>
@@ -172,7 +175,7 @@ let _db=null;
 async function dbGet(){try{_db=_db||await idb();return await new Promise((res,rej)=>{const q=_db.transaction(STO).objectStore(STO).get('state');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){const t=localStorage.getItem('training-state-v1');return t?JSON.parse(t):undefined}}
 let _saveQ=Promise.resolve();
 function save(){const snap=JSON.stringify(S);_saveQ=_saveQ.then(async()=>{try{_db=_db||await idb();await new Promise((res,rej)=>{const t=_db.transaction(STO,'readwrite');t.objectStore(STO).put(JSON.parse(snap),'state');t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){try{localStorage.setItem('training-state-v1',snap)}catch(_){}}})}
-let _dt;const saveSoon=()=>{clearTimeout(_dt);_dt=setTimeout(save,300)};
+let _dt,_pend=false;const saveSoon=()=>{_pend=true;clearTimeout(_dt);_dt=setTimeout(()=>{_pend=false;save()},300)};const flushSave=()=>{if(_pend){clearTimeout(_dt);_pend=false;save()}};document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave()});window.addEventListener('pagehide',flushSave);
 function freshState(){return{schemaVersion:SCHEMA,exercises:[],templates:[
  {id:uid(),name:'Верх А',weekday:0,items:[]},{id:uid(),name:'Низ А',weekday:1,items:[]},
  {id:uid(),name:'Верх Б',weekday:4,items:[]},{id:uid(),name:'Низ Б',weekday:5,items:[]}],workouts:[],measurements:[],overrides:[],active:null}}
@@ -229,13 +232,17 @@ function calHTML(){
   const pl=date>=today&&plannedUndone(date).length>0;
   h+=`<div class="cd${date===today?' today':''}${date===c.sel?' sel':''}" data-act="cal-sel" data-d="${date}"><span class="n${done.has(date)?' done':''}">${d}</span><i class="${pl?'pd':''}"></i></div>`}
  return h+'</div></div>'}
+function tplList(t){const its=t.items.filter(i=>S.exercises.some(e=>e.id===i.exerciseId));if(!its.length)return '';let n=0,out='';
+ its.forEach((i,k)=>{const prev=its[k-1],next=its[k+1];const withPrev=i.ss&&prev&&prev.ss===i.ss,withNext=i.ss&&next&&next.ss===i.ss;if(!withPrev)n++;const tag=withPrev?n+'Б':(withNext?n+'А':n+'');
+  out+='<div class="exl"><span class="exn">'+tag+'. '+esc(exName(i.exerciseId))+'</span><span class="exs">'+(i.sets||0)+(i.targetReps!=null?'×'+i.targetReps:' подх.')+'</span></div>'});
+ return '<div class="exlist">'+out+'</div>'}
 function dayPanel(){
  const D=V.cal.sel,today=todayStr(),wd=wdOf(D);
  let h=`<div class="dp"><div class="nm dpt">${+D.slice(8,10)} ${MG[+D.slice(5,7)-1]}, ${WDL[wd].toLowerCase()}</div>`;
  const em=exMap(),done=S.workouts.filter(w=>w.date===D).sort((a,b)=>a.startedAt-b.startedAt),pl=plannedUndone(D);
  done.forEach(w=>{h+=`<div class="card" data-act="hist-open" data-id="${w.id}" data-from="cal"><div class="row"><div class="grow"><div class="nm">✓ ${esc(tplName(w.templateId))}</div><div class="muted">${fmtDurShort(durationMs(w,0))} · ${workSets(w).length} подх. · объем ${fmtNum(workoutVol(w,em))} кг</div></div><div class="muted">›</div></div></div>`});
  pl.forEach(id=>{const t=S.templates.find(x=>x.id===id);if(!t)return;
-  h+=`<div class="card hl"><div class="nm">${esc(t.name)}</div><div class="muted">${D<today?'Не выполнено':'Запланировано'} · ${t.items.length} упр.</div><div class="row2">${D<=today?`<button class="btn sm" data-act="start" data-id="${t.id}" data-date="${D}">${D<today?'Записать':'Начать'}</button>`:''}<button class="btn sm ghost" data-act="pv-open" data-mode="move" data-id="${t.id}" data-d="${D}">Перенести</button><button class="btn sm danger" data-act="pv-open" data-mode="remove" data-id="${t.id}" data-d="${D}">Убрать</button></div></div>`});
+  h+=`<div class="card hl"><div class="nm">${esc(t.name)}</div><div class="muted">${D<today?'Не выполнено':'Запланировано'} · ${t.items.length} упр.</div>${tplList(t)}<div class="row2">${D<=today?`<button class="btn sm" data-act="start" data-id="${t.id}" data-date="${D}">${D<today?'Записать':'Начать'}</button>`:''}<button class="btn sm ghost" data-act="pv-open" data-mode="move" data-id="${t.id}" data-d="${D}">Перенести</button><button class="btn sm danger" data-act="pv-open" data-mode="remove" data-id="${t.id}" data-d="${D}">Убрать</button></div></div>`});
  if(!done.length&&!pl.length)h+='<div class="muted pad">Тренировок нет.</div>';
  h+='<div class="row2">';
  if(D>=today)h+=`<button class="btn ghost" data-act="pv-open" data-mode="add" data-d="${D}">+ Запланировать</button>`;
